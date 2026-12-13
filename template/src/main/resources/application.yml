@@ -17,8 +17,9 @@ server:
   port: 8080
 
 erupt:
-  # 每次启动幂等补插菜单/初始化数据，新增实体重启即出现在菜单
-  init-method-enum: every
+  # 每次启动把菜单表与 initMenus() 对齐（默认即 true，写出来便于一眼看到）：新增实体重启即出现在菜单，
+  # 管理员在后台改过的菜单字段保留，代码里去掉的菜单变为禁用而不是删除
+  init-modules-menu: true
   upms:
     default-account: erupt
     default-password: erupt

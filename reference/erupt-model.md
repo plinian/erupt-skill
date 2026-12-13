@@ -56,10 +56,12 @@
     query = true,         // 查询
     print = true,         // 打印
     viewDetails = true,   // 查看详情
-    export = false,       // 导出 Excel
+    export = true,        // 导出 Excel（默认开启；谁能导出由角色的「导出」按钮权限决定）
     importable = false,   // 导入 Excel
     copy = true,          // 复制行（以选中行数据预填新增表单）
     cellEdit = true,      // 表格内单元格直接编辑（见下）
+    batchEdit = true,     // 批量修改：选中多行后一次性把某个字段设为同一个值
+    revision = true,      // 是否记录变更历史（装了 erupt-revision 时生效；敏感或高频写入的模型设 false）
     ai = true,            // 是否允许 AI 工具读取/操作该模型（装了 erupt-ai 时生效）
     comment = true,       // 记录是否携带评论流（装了 erupt-comment 时生效；日志类模型设 false）
     powerHandler = MyPowerHandler.class  // 动态权限（实现 PowerHandler）
@@ -175,7 +177,8 @@
     tableWidth = "",                              // 表格宽度
     tableOperatorWidth = "",                      // 操作列宽度
     tableTruncate = true,                         // true 超出列宽省略号截断；false 单元格换行显示（长文本、多标签、多按钮一次看全，但不再启用虚拟滚动）
-    collapseActionButton = false                  // 行内查看/修改/删除折叠为下拉菜单（2.0.0+）
+    collapseActionButton = false,                 // 行内查看/修改/删除折叠为下拉菜单（2.0.0+）
+    autoQuery = true                              // 下拉、开关、日期、引用类查询条件一变就查询；输入框类条件仍等回车或查询按钮。大表或慢查询设 false
 )
 ```
 
@@ -210,7 +213,7 @@ public class EmployeeEntry extends BaseModel {
     title = "卡片视图",                         // 必填，视图标签名
     code = "",                                  // 标识码
     desc = "",                                  // 描述
-    type = Vis.Type.CARD,                       // 视图类型：TABLE/CARD/GANTT/BOARD/TPL
+    type = Vis.Type.CARD,                       // 视图类型：TABLE/CARD/BOARD/GANTT/CALENDAR/TIMELINE/MAP/SHEET/MATRIX/CUBE/TPL
     fieldVisibility = FieldVisibility.EXCLUDE,  // INCLUDE（只显示 fields）/ EXCLUDE（排除 fields）
     fields = {"remark"},                        // 与 fieldVisibility 配合使用
     filter = { @Filter("...") },               // 该视图独立数据过滤
@@ -218,9 +221,30 @@ public class EmployeeEntry extends BaseModel {
     show = @ExprBool(...),                      // 动态控制视图是否显示
     cardView = @CardView(...),                  // type=CARD 时配置
     ganttView = @GanttView(...),                // type=GANTT 时配置
+    boardView = @BoardView(...),                // type=BOARD 时配置
+    calendarView = @CalendarView(...),          // type=CALENDAR 时配置
+    timelineView = @TimelineView(...),          // type=TIMELINE 时配置
+    mapView = @MapView(...),                    // type=MAP 时配置
+    matrixView = @MatrixView(...),              // type=MATRIX 时配置
+    tableView = @TableView(...),                // type=TABLE 时配置（分组表格）
+    cubeView = @CubeView(...),                  // type=CUBE 时配置（需 erupt-cube）
     tplView = @Tpl(path="")                     // type=TPL 时配置
 )
 ```
+
+**选哪种视图**（子注解的包是 `xyz.erupt.annotation.vis`，`@CubeView` 例外，在 `xyz.erupt.annotation.cube`；全部属性见 doc-map 的 `annotation/vis`）：
+
+| 需求 | type | 必填配置 |
+|---|---|---|
+| 按状态分列、拖动卡片改状态（任务、线索、工单） | `BOARD` | `@BoardView(groupField = "status")`；可选 `swimlaneField` 泳道、`sumField` 列合计、`wipLimit` 在制品上限 |
+| 按日期排期、拖动改期（排班、会议、活动） | `CALENDAR` | `@CalendarView(dateField = "startDate")`；可选 `endDateField`、`colorField` |
+| 按时间倒序的动态流（跟进记录、操作轨迹） | `TIMELINE` | `@TimelineView(dateField = "createTime")` |
+| 在地图上看分布（门店、网点、设备） | `MAP` | `@MapView(locationField = "location")`，或 `lngField` + `latField` |
+| 像电子表格一样批量录入、逐格保存（价目表、盘点） | `SHEET` | 无子注解；单元格就是表单里的同一个控件，校验与 DataProxy 链路不变 |
+| 两个维度交叉成网格、在交叉格里填值（排班表、权限矩阵、区域 × 月份指标） | `MATRIX` | `@MatrixView(rowField = "status", columnField = "channel", valueField = "amount")`；`valueField` 留空时格子是复选框。行列取自这两个字段的**全部选项**而不只是已有数据，所以它们应是 CHOICE / 枚举 / BOOLEAN 这类有固定选项的字段（其它类型的字段只能取到已有数据里出现过的值） |
+| 带分组折叠的表格 | `TABLE` | `@TableView(groupField = "category")` |
+
+给 `@Vis` 写上 `code`，菜单值就能用 `Model?vis=<code>` 直接打开该视图。用户也可以在界面上把当前的排序、查询条件、列和布局**另存为自己的视图**，所以没有声明 `@Vis` 的模型同样能临时切成看板或日历——只有需要把某个视图固定给所有人、或挂成独立菜单时才在代码里写 `@Vis`。
 
 **`@CardView`：**
 ```java
@@ -341,6 +365,7 @@ public class EmployeeEntry extends BaseModel {
     type = EditType.AUTO,                         // 组件类型（见 EditType 枚举）
     readonly = @Readonly(...),                    // 只读配置
     cellEdit = true,                              // 是否允许在表格内直接编辑该字段（@Power(cellEdit) 开启时生效）
+    colSpan = 1,                                  // 字段在表单里横跨几列（1~3）：2 占三列中的两列，3 占整行；长文本、地址、备注用 2 或 3
     ai = true,                                    // 是否在该字段上提供行内 AI 写作助手（仅文本类组件，需装 erupt-ai）
     prompt = "",                                  // 给 AI 的字段提示词（markdown），指导 AI 助手如何填写该字段
     search = @Search(...),                        // 是否作为查询条件
@@ -395,7 +420,7 @@ public class EmployeeEntry extends BaseModel {
 | `BOOLEAN` | 布尔开关 | boolean |
 | `CHOICE` | 单选（下拉/单选框） | String、数字 |
 | `MULTI_CHOICE` | 多选 | 对象 |
-| `TAGS` | 标签选择器 | String、数字 |
+| `TAGS` | 标签选择器 | String（分隔符拼接）、`String[]` / `List<String>`（配 JSON 列） |
 | `AUTO_COMPLETE` | 自动完成 | String |
 | `TEXTAREA` | 多行文本 | String |
 | `HTML_EDITOR` | 富文本编辑器 | String |
@@ -442,8 +467,11 @@ public class EmployeeEntry extends BaseModel {
 
 ```java
 @Search(
-    value = true,      // 是否作为查询条件
-    notNull = false    // 查询条件是否必填
+    value = true,                       // 是否作为查询条件
+    notNull = false,                    // 查询条件是否必填
+    operator = QueryExpression.AUTO,    // 默认比较方式：EQ / GT / LT / LIKE / IN / RANGE
+    lockOperator = false,               // true = 隐藏比较方式选择器并在服务端强制使用 operator
+    fillAdd = false                     // true = 从列表点新增时，把该字段当前的「等于」查询条件带进新增表单
 )
 ```
 
@@ -529,7 +557,7 @@ public class EmployeeEntry extends BaseModel {
 #### `@DateType`（type=DATE）
 ```java
 @DateType(
-    type = DateType.Type.DATE,           // DATE/TIME/DATE_TIME/MONTH/WEEK/YEAR
+    type = DateType.Type.AUTO,           // 默认 AUTO：LocalDate→DATE、LocalDateTime→DATE_TIME、LocalTime→TIME、java.util.Date 按 @Temporal（没有则 DATE_TIME）；可显式写 DATE/TIME/DATE_TIME/MONTH/WEEK/QUARTER/YEAR
     pickerMode = DateType.PickerMode.ALL // ALL/FUTURE/HISTORY
 )
 ```
@@ -700,7 +728,7 @@ private Set<Integer> mid;
 @Erupt(
     name = "用户管理",
     orderBy = "EruptUser.createTime desc",
-    power = @Power(importable = true, export = true),
+    power = @Power(importable = true),
     filter = @Filter("t.deleted = false"),
     layout = @Layout(pageSize = 20, tableLeftFixed = 1),
     rowOperation = @RowOperation(

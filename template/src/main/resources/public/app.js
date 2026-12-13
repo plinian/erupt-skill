@@ -1,4 +1,5 @@
 // erupt 前端运行时配置：修改本文件即可定制后台外观与行为，无需改 Java、无需重新构建，重启后刷新页面生效
+// 后台「系统管理 → 站点设置」里保存过的值（标题、Logo、主题色、登录页布局、水印、默认皮肤等）会覆盖本文件的同名项，留空的仍以本文件为准
 // 完整选项说明：https://docs.erupt.xyz/zh/guide/config-frontend
 window.eruptSiteConfig = {
     // 浏览器标题 & 登录页标题
@@ -31,6 +32,7 @@ window.eruptSiteConfig = {
         // compact: false,
         // 皮肤风格："default" / "workspace"（Slack、飞书式一体化导航，配 workspaceFrame 选配色）
         //   / "classic"（Ant Design Pro 深色侧栏）/ "brutalist"（硬边高对比）/ "liquid-glass"（玻璃拟态）
+        //   / "polaris"（Shopify 后台风格）/ "terminal"（荧光控制台，只有深色）/ "neon"（科幻控制台，只有深色）
         // skin: "default",
         // 仅 workspace 皮肤：导航框架配色预设，如 "sky" / "mint" / "peach"（浅色）、"deep-sea" / "indigo" / "graphite"（深色），不设则由主题色推导
         // workspaceFrame: "sky",
@@ -49,6 +51,8 @@ window.eruptSiteConfig = {
     //     icon: "assets/pwa-icon.svg",              // svg，或 512px 以上的 png / jpg / webp
     //     shortcuts: [{ name: "首页", url: "./#/" }],
     // },
+    // 查询条件里的下拉、开关、日期、引用一变就自动查询（默认开启）；数据量大、查询慢的站点设为 false，改为点查询按钮才查
+    // autoQuery: false,
     // 多页签模式（默认关闭，用户可在设置抽屉中开启）
     tabReuse: false,
     // 顶栏右侧自定义内容，render 返回 HTML 字符串

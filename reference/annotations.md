@@ -21,7 +21,7 @@ import xyz.erupt.annotation.sub_field.View;
 import xyz.erupt.annotation.sub_field.sub_edit.*;
 import xyz.erupt.jpa.model.BaseModel;
 
-@Erupt(name = "图书管理", power = @Power(export = true, importable = true))
+@Erupt(name = "图书管理", power = @Power(importable = true))
 @Table(name = "t_book")
 @Entity
 @Getter
@@ -62,7 +62,7 @@ public class Book extends BaseModel {
 | 属性 | 说明 | 示例 |
 |------|------|------|
 | `name` | 菜单/功能名（必填） | `name = "图书管理"` |
-| `power` | 功能开关 | `@Power(export = true, importable = true, add = true, edit = true, delete = true)`；`cellEdit = false` 关掉表格内单元格直接编辑（见下文「单元格内编辑」）；`comment = false` 关掉该模型的记录评论（仅引入 erupt-comment 时有意义，日志、流水类模型关掉） |
+| `power` | 功能开关 | 新增 / 修改 / 删除 / 查询 / 导出 / 批量修改默认都开，**只有导入默认关**，要导入写 `@Power(importable = true)`。**导出默认开启**：不该被导出的模型（含证件号、薪资、密钥等）写 `@Power(export = false)`，只是个别列不该导出写 `@View(export = false)`；`cellEdit = false` 关掉表格内单元格直接编辑（见下文「单元格内编辑」）；`comment = false` 关掉该模型的记录评论（仅引入 erupt-comment 时有意义，日志、流水类模型关掉） |
 | `orderBy` | 默认排序（字段须在实体或基类中已声明） | `orderBy = "id desc"`；按创建时间排序须继承 `MetaModelUpdateVo` 才能用 `orderBy = "createTime desc"` |
 | `desc` | 功能描述 | `desc = "管理所有图书"` |
 | `tree` | 树形展示 | 见下文「树形结构」；业务上有层级上限（组织不超过三级）时加 `maxLevel = 3`，前端不再提供越级「添加子节点」，服务端同步拒绝 |
@@ -70,7 +70,9 @@ public class Book extends BaseModel {
 
 ## 字段类型 → EditType 映射决策表
 
-不写 `type` 时为 `EditType.AUTO`，会按 Java 类型自动推断（String→INPUT、数值→NUMBER、Boolean→BOOLEAN、Date→DATE），简单字段可省略 type。
+不写 `type` 时为 `EditType.AUTO`，只按字段的 Java 类型推断：String→INPUT、数值→NUMBER、Boolean→BOOLEAN、`Date` / `LocalDate` / `LocalDateTime` / `LocalTime`→DATE、**Java 枚举→CHOICE（选项就是枚举常量）**、`Collection<枚举>`→MULTI_CHOICE、`Map`→KEY_VALUE、`@Erupt` 实体→REFERENCE_TABLE（目标是树形实体则 REFERENCE_TREE）、`Collection<@Erupt 实体>`→TAB_TABLE_ADD（标了 `@ManyToMany` 则 TAB_TABLE_REFER）。简单字段可省略 type；引用和子表为了让读代码的人一眼看懂、也为了选到想要的控件（如 CHECKBOX），仍按下文显式写 type。
+
+**日期的子类型也按 Java 类型推断**（`DateType.Type` 默认 `AUTO`）：`LocalDate`→日期、`LocalDateTime`→日期时间、`LocalTime`→时间；**`java.util.Date` 不带 `@Temporal` 时是日期时间**，带 `@Temporal(TemporalType.DATE)` 才是日期。所以只要日期不要时间时，不能只写 `@DateType`，要么字段用 `LocalDate`，要么显式写 `type = DateType.Type.DATE`。
 
 | 业务语义 | Java 类型 | 写法 |
 |---------|-----------|------|
@@ -81,8 +83,9 @@ public class Book extends BaseModel {
 | 数字（数量、库存） | Integer | `@Edit(title = "x", numberType = @NumberType(min = 0))` |
 | 金额（价格、费用） | Double / BigDecimal | `@Edit(title = "x", numberType = @NumberType(min = 0))` |
 | 是/否开关 | Boolean | `@Edit(title = "x", boolType = @BoolType(trueText = "是", falseText = "否"))`；控件默认 `AUTO`：`notNull = true` 渲染为开关、否则为可保持「未选」的单选。启用/停用这类必有值的状态位写 `notNull = true` 并给字段默认值（`= true`），或显式 `@BoolType(type = BoolType.Type.SWITCH)` |
-| 日期 | java.util.Date | `@Edit(title = "x", dateType = @DateType)` |
-| 日期时间 | java.util.Date | `@Edit(title = "x", dateType = @DateType(type = DateType.Type.DATE_TIME))` |
+| 日期 | java.time.LocalDate（或 java.util.Date） | `LocalDate` 字段直接 `@Edit(title = "x")`；`java.util.Date` 字段必须写 `dateType = @DateType(type = DateType.Type.DATE)`，否则按日期时间处理 |
+| 日期时间 | java.time.LocalDateTime（或 java.util.Date） | `@Edit(title = "x")`；想显式就写 `dateType = @DateType(type = DateType.Type.DATE_TIME)` |
+| 固定选项且代码里要按值分支（订单状态、单据类型） | Java 枚举 | `@Edit(title = "x", search = @Search)`：选项自动取枚举常量，界面文字默认就是常量名（类上标了 `@EruptI18n` 才走 i18n 翻译）。字段上加 `@Enumerated(EnumType.STRING)` 让库里存常量名——不加则 JPA 默认存序号，以后在枚举中间插入常量会让旧数据错位。界面要直接显示中文、又不想配 i18n 时仍用下一行的 `@VL` 写法 |
 | 固定选项（状态、分类） | Integer / String | `@Edit(title = "x", type = EditType.CHOICE, search = @Search, choiceType = @ChoiceType(vl = {@VL(value = "1", label = "上架"), @VL(value = "2", label = "下架")}))` |
 | 手机号 | String | `@Edit(title = "x", inputType = @InputType(regex = "^1[3-9]\\d{9}$"))` |
 | 邮箱 | String | `@Edit(title = "x", inputType = @InputType(regex = "^\\w+@\\w+\\.\\w+$"))` |
@@ -324,7 +327,10 @@ public List<MetaMenu> initMenus() {
 ```
 
 - import：`xyz.erupt.core.constant.MenuTypeEnum`、`xyz.erupt.core.module.*`、实体类
-- 配置 `erupt.init-method-enum: every`（模板已配）后按 code 幂等补插，新增实体加一行重启即生效
+- erupt 每次启动都会把菜单表与 `initMenus()` 对齐（`erupt.init-modules-menu` 默认 true，模板已写明）：新增实体加一行重启即生效；管理员在后台改过的名称 / 排序 / 图标保留；**代码里删掉的那一行，对应菜单会变成禁用而不是被删除**，再加回来即恢复。管理员在后台手工删除的菜单只在该模块的 `initMenus()` 没变时保持删除，一旦改了 `initMenus()`（比如新增一个实体）再重启就会被重新建出来，想去掉菜单应禁用而不是删除
+- 菜单类型除 TABLE / TREE / FORM 外还有两种常用的：`MenuTypeEnum.SHEET`（把模型直接以电子表格方式打开，逐格保存，适合价目表、排班、批量录入）和 `MenuTypeEnum.TABS`（标签页菜单，见下）
+- **一组相关的表放在一个页面里用 TABS**：`MetaMenu tabs = MetaMenu.createSimpleMenu("order-center", "订单中心", null, 上级菜单, 30, MenuTypeEnum.TABS.getCode());`，再把各个实体菜单的上级设为 `tabs`，每个下级菜单成为一个标签，按各自菜单单独授权
+- 菜单值可以带参数：`MetaMenu.createSimpleMenu("order-board", "订单看板", "Order?vis=board", 上级, 30, MenuTypeEnum.TABLE.getCode())` 打开 Order 并切到 `code = "board"` 的 `@Vis` 视图，同一个模型因此可以挂多个菜单；`?` 前面才是模型名
 - 仅作为子表内联（TAB_TABLE_ADD）的实体无需注册菜单
 - 一级分组用 `createRootMenu`，code 以 `$` 开头避免与实体类名冲突；sort 数值越小越靠前
 
@@ -335,7 +341,7 @@ public List<MetaMenu> initMenus() {
 3. 树形 pid 是对象路径写法 `pid = "parent.id"`，不是外键列名
 4. UI 辅助字段（DIVIDE 分割线等）必须加 `@Transient`（jakarta 的）
 5. 富文本/长文本超过 255 字符要加 `@Lob`，否则 H2/MySQL 建列为 varchar(255)
-6. 不要用 java.time.LocalDateTime，日期统一用 `java.util.Date`
+6. 日期字段优先用 `java.time.LocalDate`（只要日期）和 `java.time.LocalDateTime`（日期时间），控件按类型自动选对；用 `java.util.Date` 时不带 `@Temporal` 一律是日期时间，只要日期必须显式写 `@DateType(type = DateType.Type.DATE)`
 7. 实体类都放在 `app.model` 包下，启动类 `@EruptScan`/`@EntityScan` 默认扫描 `app` 包
 8. 枚举选项值用 @VL 的 value 是字符串（存库时按字段 Java 类型转换）
 9. 每个实体必须有 `@Entity` + `@Table` + `@Erupt` + `@Getter` + `@Setter` 五件套
@@ -348,3 +354,8 @@ public List<MetaMenu> initMenus() {
 15. **菜单图标用 Font Awesome 7 命名**（如 `fa fa-diagram-project`、`fa fa-wand-magic-sparkles`）；FA4 旧名靠内置兼容层仍可用，但新写的代码统一用新名
 16. **`KEY_VALUE` 用 `String` 存 JSON 文本时不要加 `@JdbcTypeCode(SqlTypes.JSON)`**，否则 Hibernate 会把 JSON 文本再编码一次；推荐直接用 `Map<String, String>` + JSON 列
 17. **BOOLEAN 字段 `notNull = true` 会渲染成开关**，未选择按 `false` 提交；需要保留「未填」语义（如问卷里的是否同意）就不要加 `notNull`，或显式 `@BoolType(type = BoolType.Type.RADIO)`
+18. **CHOICE / MULTI_CHOICE 的值不在选项里会被服务端拒绝**（新增、修改、单元格编辑、Excel 导入都校验）：在 DataProxy 里给这类字段赋值、或写导入模板时，值必须是 `@VL` 的 value 或枚举常量名。确实要存选项之外的值（历史数据、外部系统同步过来的码值）才写 `@ChoiceType(validate = false)`（多选字段写 `@MultiChoiceType(validate = false)`，两个注解各管各的）
+19. **`@Edit` 上声明的限制服务端同样强制**：INPUT 的 length、NUMBER 与 SLIDER 的 min / max、RATE 的上下限、TAGS 的数量与可选值、DATE 的 FUTURE / HISTORY，以及子表每一行的规则。绕过界面直接调接口写入越界值会被拒绝，写初始化数据和对接脚本时按声明的范围给值
+20. **查询条件里的下拉、开关、日期、引用一变就会自动查询**（`@Layout(autoQuery)` 默认 true，输入框类条件仍等回车或点查询）。单表数据量很大或查询很慢的模型写 `layout = @Layout(autoQuery = false)`
+21. **校验要指明是哪个字段时抛 `EruptFieldException`**：`throw EruptFieldException.of(Order::getAmount, "金额不能为负")`（`xyz.erupt.core.exception`），表单会把错误标在该字段上。注解声明的字段规则（必填、选项、长度等）不通过时会一次全部返回；DataProxy 里抛的 `EruptFieldException` 在这些规则都通过后才执行，一次只报一个字段。跨字段、说不清归属的规则仍抛 `EruptException`
+22. **列名不用再躲 H2 保留字**：模板开着 `globally_quoted_identifiers`，字段叫 `value` 这样的保留字也能正常建表（实测）；换到别的数据库时保留字问题由该库自己的规则决定

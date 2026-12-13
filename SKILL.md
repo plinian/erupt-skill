@@ -64,7 +64,7 @@ bash <skill目录>/scripts/warmup.sh
    > **版本基线（全部版本的唯一声明点，升级只改这些位置）**：
    > - erupt 兜底版本：`template/pom.xml` 与 `template-module/pom.xml` 的 `<erupt.version>`（生成时自动查最新版覆盖）
    > - Spring Boot 版本：上述两个 pom 的 `<parent>`（Maven 要求 parent 版本必须写死，与 erupt 官方仓库使用的 Spring Boot 版本对齐，两处需同步改）
-   > - `reference/` 各文档的实测核实基线：**erupt 2.3.0（2026-09）**，只记录在本行，reference 文档内不写版本号
+   > - `reference/` 各文档的实测核实基线：**erupt 2.5.0（2026-12）**，只记录在本行，reference 文档内不写版本号
 5. 将 `src/main/resources/public/app.js` 中的 `__APP_TITLE__` 替换为系统名（如"图书管理系统"）、`__APP_DESC__` 替换为一句话描述
 6. 在 `src/main/java/app/model/` 下编写实体类
 
@@ -125,16 +125,16 @@ bash <skill目录>/scripts/compile.sh <项目目录>
 
 | 需求 | 参考文档 |
 |------|---------|
-| 自定义按钮、数据过滤、钻取、左树右表、卡片/甘特视图、字段联动、只读控制 | `reference/erupt-model.md` |
+| 自定义按钮、数据过滤、钻取、左树右表、多视图（卡片 / 看板 / 甘特 / 日历 / 时间线 / 地图 / 表格编辑 SHEET / 矩阵 MATRIX）、字段联动、只读控制、表单字段跨列 | `reference/erupt-model.md` |
 | 列表合计行/顶部提醒/显示脱敏、Excel 导入导出拦截、选 A 带出 B、下拉级联、弹窗预填 | `reference/erupt-hooks.md` |
-| 数据权限（只看自己/本部门/按职级）、获取当前用户、SSO（飞书/钉钉/企微/Keycloak 等零代码接入）/LDAP 登录、双因素认证、登录锁定、OpenAPI、附件上云（S3/OSS/MinIO）、配置速查 | `reference/erupt-upms.md` |
+| 数据权限（只看自己/本部门/按职级、按角色的数据范围与字段级权限（需 `RolePower` bean 或商业模块 erupt-iam））、获取当前用户、SSO（飞书/钉钉/企微/Keycloak 等零代码接入）/LDAP 登录、双因素认证、登录锁定与登录策略、分级管理员、站点设置（后台改标题 / Logo / 维护模式）、OpenAPI、附件上云（S3/OSS/MinIO）、配置速查 | `reference/erupt-upms.md` |
 | 数据不在数据库：对接 REST API / 跨库表 / 本地文件 / 命令输出 / 内存数据 | `reference/erupt-datasource.md` |
 | 多语言 / 国际化 | `reference/erupt-i18n.md` |
 | DataProxy / Service 中查询数据库 | `reference/erupt-lambda-query.md` |
 | BI 报表、数据立方体（@EruptCube） | `reference/erupt-cube.md` |
 | 外部系统调用后台接口 | `reference/erupt-api.md` |
 | 自定义前端页面：全页面菜单（仪表盘/大屏）、嵌入弹窗/视图（TPL 模板） | `reference/erupt-tpl.md` |
-| 定时任务、报表、消息通知、监控、打印、单点登录、记录评论、AI 对话 / AI 决策、非 JPA 数据源（钉钉多维表、Airtable、飞书、Notion…）等**现成能力** | **先查 `reference/erupt-ecosystem.md`，加依赖复用，不要手写实现** |
+| 定时任务、报表、消息通知、监控、打印、单点登录、记录评论、修改历史与回收站、对外分享链接、Webhook、运行时配置、文件中心、页面反馈、AI 对话 / AI 决策、非 JPA 数据源（钉钉多维表、Airtable、飞书、Notion…）、审批流 / 多租户 / 目录同步等商业模块 等**现成能力** | **先查 `reference/erupt-ecosystem.md`，加依赖复用，不要手写实现** |
 | 开发可复用 erupt 功能模块（发布为 jar 供其他 erupt 应用引入） | `reference/erupt-module.md` |
 | 需要注解全量属性、完整示例、上表未覆盖的能力细节 | `reference/doc-map.md`（官方文档地图，随 erupt 版本更新的单一事实源） |
 
@@ -154,6 +154,9 @@ bash <skill目录>/scripts/compile.sh <项目目录>
 | 编译大量报 `cannot find symbol` getter/setter | JDK 23+ 默认禁用隐式注解处理，确认 pom 的 maven-compiler-plugin 已配置 lombok `annotationProcessorPaths`（模板已内置）；同时确认实体类有 `@Getter @Setter` |
 | 提交表单报 500 `ReferenceError: "xxx" is not defined` | `@Dynamic` 的 condition 用了字段名作变量，改为固定变量 `value` |
 | 启动报 `Primary key not found` | 指向弹窗表单类 → `eruptClass` 表单类必须 `extends BaseModel`；指向自定义主键的实体 → `primaryKeyCol` 字段必须标注 `@EruptField`（可 `show = false` 隐藏） |
+| 改了 `app.js` 的标题 / Logo / 主题色不生效 | 后台「系统管理 → 站点设置」里保存过的值会覆盖 `app.js` 同名项，清空站点设置里对应的项或直接在那里改 |
+| 保存时报 `xxx is not one of the options` | CHOICE / MULTI_CHOICE 的值不在选项里，服务端默认拒绝；检查 `@VL` 的 value 或枚举常量名，确需放开用 `@ChoiceType(validate = false)`（多选字段是 `@MultiChoiceType(validate = false)`） |
+| 日期字段只想要日期却出现了时分秒 | `java.util.Date` 不带 `@Temporal` 默认是日期时间，改用 `LocalDate` 或写 `@DateType(type = DateType.Type.DATE)` |
 | 多个自定义按钮点击后都执行同一个逻辑 | 多个 `@RowOperation` 必须各设唯一 `code`，空串会永远命中第一个 |
 | Windows 环境 | 脚本需在 Git Bash / MSYS 中运行（Claude Code on Windows 自带 Git Bash），内置 windows x64 JDK 可直接使用；脚本跑不通时可自装 [JDK 17](https://adoptium.net) 与 [Maven](https://maven.apache.org) 后直接 `mvn spring-boot:run` |
 

@@ -26,7 +26,7 @@ TPL 用于在 Erupt 管理后台中放入完全自定义的 HTML 页面，有两
 menus.add(MetaMenu.createSimpleMenu("dashboard", "数据大屏", "dashboard.html", menus.get(0), 5, "tpl"));
 ```
 
-模板项目已配置 `init-method-enum: every`（每次启动幂等补插菜单），**重启即出现在菜单栏**，页面自动占满内容区，实现全页面自定义效果。
+erupt 每次启动都会把菜单表与 `initMenus()` 对齐（`erupt.init-modules-menu` 默认 true），**重启即出现在菜单栏**，页面自动占满内容区，实现全页面自定义效果。
 
 Native 引擎特性：
 - **零依赖**，不需要任何模板引擎 jar
