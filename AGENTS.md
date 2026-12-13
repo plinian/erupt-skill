@@ -70,5 +70,5 @@ demo starts with `mvn spring-boot:test-run`.
   run concurrently against one local Maven repository.
 - The skill's `description` front matter in `SKILL.md` is what triggers it in the host tool; treat a change
   to it as a behavior change.
-- Generated applications ship with H2 in MySQL mode and `erupt.init-method-enum: every` (menus are re-seeded
+- Generated applications ship with H2 in MySQL mode and `erupt.init-modules-menu: true` (menus are reconciled
   on each start, which is why a new entity appears after a restart).

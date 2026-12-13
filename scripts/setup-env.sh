@@ -47,6 +47,12 @@ if command -v java >/dev/null 2>&1; then
     if [ "${ver:-0}" -ge 17 ] 2>/dev/null; then
         log "Using system JDK $ver"
         JAVA_HOME_RESOLVED="${JAVA_HOME:-}"
+        # A Maven launcher may carry a JDK of its own (Homebrew's mvn starts its bundled openjdk when
+        # JAVA_HOME is unset), so pin the JDK that was just checked instead of leaving the choice to mvn
+        if [ -z "$JAVA_HOME_RESOLVED" ]; then
+            JAVA_HOME_RESOLVED="$(java -XshowSettings:properties -version 2>&1 | sed -n 's/^ *java\.home = //p' | head -1 || true)"
+            jdk_ok "$JAVA_HOME_RESOLVED" || JAVA_HOME_RESOLVED=""
+        fi
     fi
 fi
 

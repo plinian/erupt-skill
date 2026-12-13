@@ -16,7 +16,7 @@ server:
   port: 8080
 
 erupt:
-  init-method-enum: every
+  init-modules-menu: true
   upms:
     default-account: erupt
     default-password: erupt

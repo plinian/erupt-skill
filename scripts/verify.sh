@@ -37,7 +37,8 @@ echo "[verify] 3/4 menu list..." >&2
 MENUS=$(curl -s --max-time 10 "$BASE/erupt-api/menu" -H "token: $TOKEN" \
     | python3 -c "
 import sys, json
-tables = [m['value'] for m in json.load(sys.stdin) if m.get('type') == 'table' and m.get('value')]
+# a menu value may carry parameters after the model name (Order?vis=board); the model is the part before '?'
+tables = list(dict.fromkeys(m['value'].split('?')[0] for m in json.load(sys.stdin) if m.get('type') in ('table', 'sheet') and m.get('value')))
 if not tables: sys.exit('no table menus found')
 print('\n'.join(tables))")
 echo "$MENUS" | sed 's/^/[verify]   table: /' >&2
